@@ -321,6 +321,14 @@ tbody tr:hover{background:var(--surface-2);}
 .pill.none{background:rgba(224,100,90,.15); color:#e0645a;}
 .pill.off{background:rgba(147,130,106,.2); color:var(--muted);}
 .pill.pres{background:rgba(56,193,114,.15); color:var(--ok);}
+
+/* ---------- الإعدادات ---------- */
+.set-note{font-size:12.5px; color:var(--cream-dim); line-height:1.9; margin-bottom:12px;}
+.set-note b{color:var(--gold-bright);}
+.set-warn{font-size:12px; color:var(--danger); line-height:1.8; margin:10px 0 12px;}
+.set-check{display:flex; align-items:flex-start; gap:8px; font-size:12.5px; color:var(--cream-dim); line-height:1.7; margin-bottom:12px; cursor:pointer;}
+.set-check input{margin-top:4px;}
+.set-status{font-size:12.5px; font-weight:700; margin-top:12px; min-height:18px; line-height:1.8;}
 </style>
 </head>
 <body>
@@ -636,6 +644,27 @@ tbody tr:hover{background:var(--surface-2);}
       </div>
 
     </div>
+
+    <!-- ============ الإعدادات: استيراد كل بيانات الكاشير من Firebase ============ -->
+    <div class="tab-panel" id="tabSettings">
+      <div class="chart-box">
+        <h3>⬇️ استيراد كل بيانات الكاشير من Firebase</h3>
+        <div class="set-note">
+          بيسحب كل اللي اتسجل على السحابة (أيام العمل والورديات والفواتير والمصروفات والمنيو والحسابات والاستاف والصالات)
+          ويطلّعهم في <b>ملف نسخة احتياطية</b> بنفس صيغة ملف الكاشير بالظبط.<br>
+          بعد التنزيل: افتح الكاشير ← لوحة الأدمن ← إعدادات ← <b>النسخ الاحتياطي للبيانات</b> ← <b>استيراد نسخة احتياطية</b> ← اختار الملف.
+        </div>
+        <label class="set-check">
+          <input type="checkbox" id="backupIncludeInventory">
+          <span>تضمين المخزون (أسماء الأصناف والكميات). تنبيه: وصفات المخزون وحركاته مش بتتخزن على Firebase، فلو فعّلتها هتتفرّغ على الكاشير بعد الاستيراد.</span>
+        </label>
+        <button class="btn" id="backupDownloadBtn">تنزيل نسخة احتياطية كاملة من Firebase</button>
+        <div class="set-status" id="backupStatus"></div>
+        <div class="set-warn">
+          ⚠️ استيراد الملف على الكاشير بيستبدل كل بياناته الحالية بالموجود في الملف. أي حاجة اتسجلت على الكاشير أوفلاين ومارفعتش على Firebase هتتمسح.
+        </div>
+      </div>
+    </div>
   </div>
 
   <div class="bottom-nav">
@@ -652,6 +681,7 @@ tbody tr:hover{background:var(--surface-2);}
       <button class="more-item" id="moreTables"><span class="ic">🪑</span> بث الترابيزات</button>
       <button class="more-item" id="moreReports"><span class="ic">📊</span> تقارير وإحصائيات</button>
       <button class="more-item" id="moreAccounts"><span class="ic">👥</span> حسابات الكاشير وسجل العمليات</button>
+      <button class="more-item" id="moreSettings"><span class="ic">⚙️</span> الإعدادات</button>
     </div>
   </div>
 </div>
@@ -693,7 +723,7 @@ async function init(){
   const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
   const { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } =
     await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
-  const { getFirestore, collection, query, where, orderBy, limit, onSnapshot, doc, getDoc, setDoc, deleteDoc, serverTimestamp } =
+  const { getFirestore, collection, query, where, orderBy, limit, onSnapshot, doc, getDoc, getDocs, setDoc, deleteDoc, serverTimestamp } =
     await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
 
   const app = initializeApp(FIREBASE_CONFIG);
@@ -724,7 +754,7 @@ async function init(){
     if(user){
       loginScreen.style.display = 'none';
       appEl.style.display = 'block';
-      startDashboard(db, { collection, query, where, orderBy, limit, onSnapshot, doc, getDoc, setDoc, deleteDoc, serverTimestamp });
+      startDashboard(db, { collection, query, where, orderBy, limit, onSnapshot, doc, getDoc, getDocs, setDoc, deleteDoc, serverTimestamp });
     } else {
       appEl.style.display = 'none';
       loginScreen.style.display = 'flex';
@@ -734,9 +764,9 @@ async function init(){
 
 /* ============ تبديل التبويبات ============ */
 /* ============ التنقل: الشريط السفلي + شيت "المزيد" ============ */
-const BN_TABS = ['monitor','staffhr','inventory','menu','tables','reports','accounts'];
+const BN_TABS = ['monitor','staffhr','inventory','menu','tables','reports','accounts','settings'];
 const BN_PRIMARY = {monitor:'bnMonitor', staffhr:'bnStaffHR', inventory:'bnInventory', menu:'bnMenu'};
-const TAB_PANEL_ID = {monitor:'tabMonitor', staffhr:'tabStaffHR', inventory:'tabInventory', menu:'tabMenu', tables:'tabTables', reports:'tabReports', accounts:'tabAccounts'};
+const TAB_PANEL_ID = {monitor:'tabMonitor', staffhr:'tabStaffHR', inventory:'tabInventory', menu:'tabMenu', tables:'tabTables', reports:'tabReports', accounts:'tabAccounts', settings:'tabSettings'};
 
 function switchTab(which){
   BN_TABS.forEach(t=>{
@@ -757,6 +787,7 @@ document.getElementById('bnMore').addEventListener('click', ()=> openMoreSheet()
 document.getElementById('moreTables').addEventListener('click', ()=> switchTab('tables'));
 document.getElementById('moreReports').addEventListener('click', ()=> switchTab('reports'));
 document.getElementById('moreAccounts').addEventListener('click', ()=> switchTab('accounts'));
+document.getElementById('moreSettings').addEventListener('click', ()=> switchTab('settings'));
 document.getElementById('moreSheetOverlay').addEventListener('click', (e)=>{
   if(e.target.id === 'moreSheetOverlay') closeMoreSheet();
 });
@@ -803,6 +834,7 @@ function startDashboard(db, fns){
   startStaff(db, fns);
   startStaffHR(db, fns);
   startTablesLive(db, fns);
+  startSettings(db, fns);
 }
 
 function updateDayBadge(dayId){
@@ -2117,6 +2149,155 @@ function updateHomeStaffCards(totalHours){
   if(!dateInput || dateInput.value !== todayIso()) return; // الكروت في الرئيسية بتعكس اليوم الحالي بس
   document.getElementById('cAttendance').textContent = _hrAttendance.length;
   document.getElementById('cWorkHours').textContent = fmt2(totalHours||0);
+}
+
+/* ============ الإعدادات: تنزيل نسخة احتياطية كاملة من Firebase ============
+   بتسحب كل البيانات اللي الكاشير رفعها على السحابة وبتبنيها بنفس صيغة ملف
+   "تنزيل نسخة احتياطية" بتاع الكاشير (backupVersion 2)، عشان تتستورد في الكاشير
+   من زرار "استيراد نسخة احتياطية" من غير أي تعديل. القراءة بس — مفيش حاجة بتتكتب على Firebase. */
+let _setDb = null, _setFns = null;
+
+function startSettings(db, fns){
+  _setDb = db; _setFns = fns;
+  const btn = document.getElementById('backupDownloadBtn');
+  if(btn && !btn.dataset.bound){
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', downloadFullBackupFromFirebase);
+  }
+}
+
+// الحقول اللي الداشبورد/السحابة بتضيفها على السجلات وماكانتش موجودة في بيانات الكاشير الأصلية
+function stripCloudFields(rec){
+  const out = { ...rec };
+  ['bdId','dateKey','ts','updatedAt','updatedBy','deleted'].forEach(k=> delete out[k]);
+  return out;
+}
+function recIdNum(rec){ return Number(String(rec && rec.id).replace(/\D/g,'')) || 0; }
+
+async function downloadFullBackupFromFirebase(){
+  if(!_setDb || !_setFns) return;
+  const { collection, doc, getDoc, getDocs } = _setFns;
+  const btn = document.getElementById('backupDownloadBtn');
+  const st = document.getElementById('backupStatus');
+  const setSt = (t, isErr)=>{ st.textContent = t; st.style.color = isErr ? 'var(--danger)' : 'var(--gold-bright)'; };
+  btn.disabled = true;
+  try{
+    setSt('⏳ جاري سحب الأيام والورديات والفواتير والمصروفات من Firebase...');
+    const [daysSnap, shiftsSnap, ordersSnap, expSnap] = await Promise.all([
+      getDocs(collection(_setDb,'businessDays')),
+      getDocs(collection(_setDb,'shifts')),
+      getDocs(collection(_setDb,'orders')),
+      getDocs(collection(_setDb,'expenses'))
+    ]);
+    setSt('⏳ جاري سحب المنيو والحسابات والاستاف والصالات...');
+    const [menuSnap, invSnap, accSnap, profSnap, tablesSnap] = await Promise.all([
+      getDoc(doc(_setDb,'settings','menu')),
+      getDoc(doc(_setDb,'settings','inventory')),
+      getDoc(doc(_setDb,'settings','accounts')),
+      getDoc(doc(_setDb,'settings','staffProfiles')),
+      getDoc(doc(_setDb,'settings','tables'))
+    ]);
+
+    /* ---- أيام العمل (appData.history) ---- */
+    const history = {};
+    daysSnap.forEach(d=>{
+      const v = d.data();
+      history[d.id] = {
+        id: d.id, dateKey: v.dateKey || null, openedAt: v.openedAt || null, closedAt: v.closedAt || null,
+        orders: [], shifts: [], expenses: []
+      };
+    });
+    // لو سجل اتربط بيوم مش موجود في businessDays بنعمله يوم مقفول مؤقت عشان السجل مايضيعش
+    const ensureDay = (bdId, ts)=>{
+      if(!history[bdId]){
+        const iso = new Date(ts || Date.now()).toISOString();
+        history[bdId] = { id: bdId, dateKey: iso.slice(0,10), openedAt: iso, closedAt: iso, orders: [], shifts: [], expenses: [] };
+      }
+      return history[bdId];
+    };
+    let nOrders = 0, nShifts = 0, nExpenses = 0, nSkipped = 0;
+    shiftsSnap.forEach(d=>{
+      const v = d.data();
+      if(!v.bdId){ nSkipped++; return; }
+      ensureDay(v.bdId, v.ts).shifts.push(stripCloudFields(v)); nShifts++;
+    });
+    ordersSnap.forEach(d=>{
+      const v = d.data();
+      if(v.deleted) return;
+      if(!v.bdId){ nSkipped++; return; }
+      ensureDay(v.bdId, v.ts).orders.push(stripCloudFields(v)); nOrders++;
+    });
+    expSnap.forEach(d=>{
+      const v = d.data();
+      if(v.deleted) return;
+      if(!v.bdId){ nSkipped++; return; }
+      ensureDay(v.bdId, v.ts).expenses.push(stripCloudFields(v)); nExpenses++;
+    });
+    Object.values(history).forEach(bd=>{
+      bd.orders.sort((a,b)=> recIdNum(a) - recIdNum(b));
+      bd.shifts.sort((a,b)=> recIdNum(a) - recIdNum(b));
+      bd.expenses.sort((a,b)=> recIdNum(a) - recIdNum(b));
+    });
+    // اليوم المفتوح (لو فيه) بيبقى هو يوم العمل الحالي في الكاشير
+    const openDays = Object.values(history).filter(bd=> !bd.closedAt).sort((a,b)=> recIdNum(b) - recIdNum(a));
+    const currentBusinessDayKey = openDays.length ? openDays[0].id : null;
+
+    /* ---- باقي البيانات ---- */
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      app: 'coex-cashier',
+      backupVersion: 2,
+      source: 'firebase-dashboard',
+      data: { history, currentBusinessDayKey }
+    };
+
+    const rawMenu = menuSnap.exists() ? (menuSnap.data().menu || []) : [];
+    const menu = rawMenu.map(cat => ({
+      ...cat,
+      groups: (cat.groups||[]).map(g => ({
+        ...g,
+        items: (g.items||[]).map(it => Array.isArray(it) ? it : [it.name, it.price])
+      }))
+    }));
+    if(menu.length) payload.menu = menu;
+
+    const accounts = accSnap.exists() ? (accSnap.data().accounts || []) : [];
+    if(accounts.length) payload.accounts = accounts;
+
+    const employees = profSnap.exists() ? (profSnap.data().employees || []) : [];
+    if(employees.length) payload.staffProfiles = employees;
+
+    const halls = tablesSnap.exists() ? (tablesSnap.data().halls || []) : [];
+    if(halls.length) payload.halls = halls.map(h=>({ id: h.id, name: h.name, tableCount: h.tableCount || 0 }));
+
+    const includeInv = document.getElementById('backupIncludeInventory').checked;
+    let invCount = 0;
+    if(includeInv && invSnap.exists()){
+      const items = invSnap.data().items || [];
+      invCount = items.length;
+      payload.inventory = { items, recipes: {}, movements: [], audits: [] };
+    }
+
+    const stamp = new Date();
+    const p = n => String(n).padStart(2,'0');
+    const fname = `coex-backup-firebase-${stamp.getFullYear()}-${p(stamp.getMonth()+1)}-${p(stamp.getDate())}_${p(stamp.getHours())}-${p(stamp.getMinutes())}.json`;
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = fname;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(()=> URL.revokeObjectURL(url), 2000);
+
+    setSt(`✅ تم تنزيل الملف (${fname}) — ${Object.keys(history).length} يوم عمل، ${nShifts} وردية، ${nOrders} فاتورة، ${nExpenses} مصروف`
+      + (menu.length ? '، المنيو' : '') + (accounts.length ? '، الحسابات' : '') + (employees.length ? '، الاستاف' : '')
+      + (halls.length ? '، الصالات' : '') + (includeInv ? `، المخزون (${invCount} صنف)` : '')
+      + (nSkipped ? ` — تم تجاهل ${nSkipped} سجل غير مرتبط بيوم عمل` : '') + '.');
+  }catch(err){
+    console.warn('فشل تنزيل النسخة الاحتياطية من Firebase', err);
+    setSt('❌ حصل خطأ أثناء سحب البيانات من Firebase — تأكد من الإنترنت وإن حسابك مسموح له بالقراءة وحاول تاني.', true);
+  }finally{
+    btn.disabled = false;
+  }
 }
 </script>
 
